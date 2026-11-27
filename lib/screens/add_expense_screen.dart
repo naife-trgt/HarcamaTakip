@@ -18,6 +18,12 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
 
   String selectedCategory = 'Diğer';
 
+  double? _parseAmount(String? value) {
+    if (value == null) return null;
+    final normalized = value.trim().replaceAll(',', '.');
+    return double.tryParse(normalized);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -152,7 +158,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                     return "Miktar boş bırakılamaz";
                   }
 
-                  if (double.tryParse(value.trim()) == null) {
+                  if (_parseAmount(value) == null) {
                     return "Lütfen geçerli bir sayı gir";
                   }
 
@@ -164,7 +170,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
 
               // KATEGORİ
               DropdownButtonFormField<String>(
-                value: selectedCategory,
+                initialValue: selectedCategory,
 
                 decoration: InputDecoration(
                   labelText: 'Kategori',
@@ -243,7 +249,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                   onPressed: () {
                     if (_formKey.currentState!.validate()) {
                       final title = titleController.text.trim();
-                      final amount = double.parse(amountController.text.trim());
+                      final amount = _parseAmount(amountController.text)!;
 
                       final expense = Expense(
                         title: title,

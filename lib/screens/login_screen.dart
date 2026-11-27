@@ -13,9 +13,9 @@ class _LoginScreenState extends State<LoginScreen> {
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
 
-  bool isLogin = true;
-  bool isLoading = false;
-  bool obscurePassword = true;
+  bool isLogin = true; //Giriş ekranı
+  bool isLoading = false; //Şu an işlem var mı
+  bool obscurePassword = true; //Şifre gizli mi
 
   void _showErrorDialog(String title, String message) {
     showDialog(
@@ -151,6 +151,7 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  //kaynak temizlenir
   @override
   void dispose() {
     emailController.dispose();
@@ -252,7 +253,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     borderRadius: BorderRadius.circular(30),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withOpacity(0.06),
+                        color: Colors.black.withValues(alpha: 0.06),
                         blurRadius: 25,
                         offset: const Offset(0, 10),
                       ),

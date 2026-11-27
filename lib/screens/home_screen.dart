@@ -14,6 +14,9 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final List<Expense> expenses = [];
+  final DateTime _dashboardMonth = DateTime.now();
+  bool isLoading = true;
+  String? loadError;
   @override
   void initState() {
     super.initState();
@@ -25,35 +28,73 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> loadExpenses() async {
-    final snapshot = await FirebaseFirestore.instance
-        .collection('users')
-        .doc(userId)
-        .collection('expenses')
-        .get();
-
-    final loadedExpenses = snapshot.docs.map((doc) {
-      return Expense.fromMap(doc.data(), id: doc.id);
-    }).toList();
-
-    loadedExpenses.sort((a, b) => b.date.compareTo(a.date));
-
+    if (!mounted) return;
     setState(() {
-      expenses.clear();
-      expenses.addAll(loadedExpenses);
+      isLoading = true;
+      loadError = null;
     });
+
+    try {
+      final currentUser = FirebaseAuth.instance.currentUser;
+      if (currentUser == null) {
+        if (!mounted) return;
+        setState(() {
+          loadError = 'Oturumun sona ermiş. Lütfen yeniden giriş yap.';
+          isLoading = false;
+        });
+        return;
+      }
+
+      final snapshot = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(currentUser.uid)
+          .collection('expenses')
+          .get();
+
+      final loadedExpenses = snapshot.docs.map((doc) {
+        return Expense.fromMap(doc.data(), id: doc.id);
+      }).toList();
+
+      loadedExpenses.sort((a, b) => b.date.compareTo(a.date));
+
+      if (!mounted) return;
+      setState(() {
+        expenses
+          ..clear()
+          ..addAll(loadedExpenses);
+        isLoading = false;
+      });
+    } on FirebaseException catch (_) {
+      if (!mounted) return;
+      setState(() {
+        loadError =
+            'Harcamalar yüklenemedi. Bağlantını kontrol edip tekrar dene.';
+        isLoading = false;
+      });
+    }
   }
 
-  double get totalExpense {
-    double total = 0;
+  Iterable<Expense> get _dashboardExpenses =>
+      expensesForMonth(expenses, _dashboardMonth);
 
-    for (final expense in expenses) {
-      if (expense.date.month == DateTime.now().month &&
-          expense.date.year == DateTime.now().year) {
-        total += expense.amount;
-      }
-    }
+  double get totalExpense => sumExpenses(_dashboardExpenses);
 
-    return total;
+  String get _dashboardMonthLabel {
+    const monthNames = [
+      'Ocak',
+      'Şubat',
+      'Mart',
+      'Nisan',
+      'Mayıs',
+      'Haziran',
+      'Temmuz',
+      'Ağustos',
+      'Eylül',
+      'Ekim',
+      'Kasım',
+      'Aralık',
+    ];
+    return '${monthNames[_dashboardMonth.month - 1]} ${_dashboardMonth.year}';
   }
 
   // ==========================================
@@ -75,17 +116,9 @@ class _HomeScreenState extends State<HomeScreen> {
   ];
 
   double categoryTotal(String categoryName) {
-    double total = 0;
-
-    for (final expense in expenses) {
-      if (expense.category == categoryName &&
-          expense.date.month == DateTime.now().month &&
-          expense.date.year == DateTime.now().year) {
-        total += expense.amount;
-      }
-    }
-
-    return total;
+    return sumExpenses(
+      _dashboardExpenses.where((expense) => expense.category == categoryName),
+    );
   }
 
   String categoryIcon(String category) {
@@ -126,6 +159,21 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (isLoading)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 12),
+                  child: LinearProgressIndicator(),
+                ),
+              if (loadError != null)
+                Card(
+                  child: ListTile(
+                    title: Text(loadError!),
+                    trailing: TextButton(
+                      onPressed: loadExpenses,
+                      child: const Text('Tekrar dene'),
+                    ),
+                  ),
+                ),
               // ==========================================
               // TOPLAM + KEDİ KARTI
               // ==========================================
@@ -171,8 +219,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(20),
                           ),
-                          child: const Text(
-                            '📅  Eylül 2026',
+                          child: Text(
+                            '📅  $_dashboardMonthLabel',
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w500,
@@ -328,7 +376,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   borderRadius: BorderRadius.circular(22),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.04),
+                      color: Colors.black.withValues(alpha: 0.04),
                       blurRadius: 10,
                       offset: const Offset(0, 4),
                     ),
@@ -707,8 +755,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
                                             boxShadow: [
                                               BoxShadow(
-                                                color: Colors.black.withOpacity(
-                                                  0.06,
+                                                color: Colors.black.withValues(
+                                                  alpha: 0.06,
                                                 ),
                                                 blurRadius: 2,
                                                 offset: const Offset(0, 1),

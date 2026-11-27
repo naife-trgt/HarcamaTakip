@@ -19,6 +19,7 @@ class _AllExpensesScreenState extends State<AllExpensesScreen> {
   DateTime? endDate;
 
   bool isLoading = true;
+  String? loadError;
 
   String get userId {
     return FirebaseAuth.instance.currentUser!.uid;
@@ -35,23 +36,50 @@ class _AllExpensesScreenState extends State<AllExpensesScreen> {
   // ==========================================
 
   Future<void> loadExpenses() async {
-    final snapshot = await FirebaseFirestore.instance
-        .collection('users')
-        .doc(userId)
-        .collection('expenses')
-        .get();
-
-    final loadedExpenses = snapshot.docs.map((doc) {
-      return Expense.fromMap(doc.data(), id: doc.id);
-    }).toList();
-
-    loadedExpenses.sort((a, b) => b.date.compareTo(a.date));
-
+    if (!mounted) return;
     setState(() {
-      expenses.clear();
-      expenses.addAll(loadedExpenses);
-      isLoading = false;
+      isLoading = true;
+      loadError = null;
     });
+
+    try {
+      final currentUser = FirebaseAuth.instance.currentUser;
+      if (currentUser == null) {
+        if (!mounted) return;
+        setState(() {
+          loadError = 'Oturumun sona ermiş. Lütfen yeniden giriş yap.';
+          isLoading = false;
+        });
+        return;
+      }
+
+      final snapshot = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(currentUser.uid)
+          .collection('expenses')
+          .get();
+
+      final loadedExpenses = snapshot.docs.map((doc) {
+        return Expense.fromMap(doc.data(), id: doc.id);
+      }).toList();
+
+      loadedExpenses.sort((a, b) => b.date.compareTo(a.date));
+
+      if (!mounted) return;
+      setState(() {
+        expenses
+          ..clear()
+          ..addAll(loadedExpenses);
+        isLoading = false;
+      });
+    } on FirebaseException catch (_) {
+      if (!mounted) return;
+      setState(() {
+        loadError =
+            'Harcamalar yüklenemedi. Bağlantını kontrol edip tekrar dene.';
+        isLoading = false;
+      });
+    }
   }
 
   // ==========================================
@@ -422,7 +450,24 @@ class _AllExpensesScreenState extends State<AllExpensesScreen> {
         iconTheme: const IconThemeData(color: Color(0xFF25213D)),
       ),
 
-      body: isLoading
+      body: loadError != null
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(loadError!, textAlign: TextAlign.center),
+                    const SizedBox(height: 12),
+                    ElevatedButton(
+                      onPressed: loadExpenses,
+                      child: const Text('Tekrar dene'),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : isLoading
           ? const Center(
               child: CircularProgressIndicator(color: Color(0xFF7561D8)),
             )
@@ -601,7 +646,7 @@ class _AllExpensesScreenState extends State<AllExpensesScreen> {
 
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.black.withOpacity(0.04),
+                                  color: Colors.black.withValues(alpha: 0.04),
                                   blurRadius: 10,
                                   offset: const Offset(0, 4),
                                 ),
